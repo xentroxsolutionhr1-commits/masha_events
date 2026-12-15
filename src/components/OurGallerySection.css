@@ -64,16 +64,11 @@
   z-index: 2;
   container-type: inline-size;
   display: grid;
-  grid-template-columns:
-    minmax(0, 175fr)
-    minmax(0, 285fr)
-    minmax(0, 260fr)
-    minmax(0, 285fr)
-    minmax(0, 175fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(12px, 1.33vw, 20px);
+  gap: clamp(14px, 1.6vw, 24px);
   width: min(100%, 1260px);
-  margin: 12px auto 0;
+  margin: 24px auto 0;
 }
 
 .our-gallery-column {
@@ -118,32 +113,15 @@
   object-position: center;
 }
 
-.our-gallery-item--entrance {
-  aspect-ratio: 9 / 16;
-  margin-top: 5.16cqw;
+.our-gallery-item--decor,
+.our-gallery-item--cuisine,
+.our-gallery-item--counter {
+  aspect-ratio: 16 / 9;
 }
 
-.our-gallery-item--buffet {
-  aspect-ratio: 3 / 2;
-  margin-top: 8cqw;
-}
-
-.our-gallery-item--buffet img {
-  object-position: center 62%;
-}
-
-.our-gallery-item--stage {
-  aspect-ratio: 4 / 5;
-}
-
-.our-gallery-item--dining {
-  aspect-ratio: 3 / 2;
-  margin-top: 8cqw;
-}
-
-.our-gallery-item--celebration {
-  aspect-ratio: 9 / 16;
-  margin-top: 3.25cqw;
+.our-gallery-item--decor,
+.our-gallery-item--counter {
+  margin-top: 2.2cqw;
 }
 
 .our-gallery-link {
@@ -213,41 +191,20 @@
   }
 
   .our-gallery-photo-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
     width: min(100%, 440px);
     margin-top: 18px;
   }
 
-  .our-gallery-column {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-  }
-
   .our-gallery-item,
-  .our-gallery-item--entrance,
-  .our-gallery-item--buffet,
-  .our-gallery-item--stage,
-  .our-gallery-item--dining,
-  .our-gallery-item--celebration {
+  .our-gallery-item--decor,
+  .our-gallery-item--cuisine,
+  .our-gallery-item--counter {
     width: 100%;
     margin: 0;
-  }
-
-  .our-gallery-item img {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .our-gallery-item--celebration {
-    aspect-ratio: 5 / 8;
+    aspect-ratio: 16 / 9;
   }
 
   .our-gallery-link {

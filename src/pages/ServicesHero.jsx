@@ -81,7 +81,7 @@ export default function ServicesHero({ serviceRows }) {
                   <img
                     src={outdoorEventImg}
                     alt="Outdoor evening event dining arrangement with warm string lights"
-                    fetchPriority="high"
+                    fetchpriority="high"
                     decoding="async"
                   />
                 </div>
@@ -89,7 +89,7 @@ export default function ServicesHero({ serviceRows }) {
                   <img
                     src={weddingCoupleImg}
                     alt="Joyful wedding couple celebrating under floral decor"
-                    fetchPriority="high"
+                    fetchpriority="high"
                     decoding="async"
                   />
                 </div>

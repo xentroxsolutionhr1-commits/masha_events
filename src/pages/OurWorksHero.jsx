@@ -1,22 +1,22 @@
-﻿import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { gsap } from 'gsap'
 import catering from '../assets/chef-plating.webp'
-import housewarming from '../assets/services-hero/photos/housewarming.webp'
-import babyShower from '../assets/services-hero/photos/baby-shower.webp'
+import chickenRoastPlatter from '../assets/gallery/chicken-roast-platter.jpg'
+import floralStageArch from '../assets/gallery/floral-stage-arch.jpg'
 import wedding from '../assets/services-hero/photos/wedding.webp'
-import engagement from '../assets/services-hero/photos/engagement.webp'
-import birthday from '../assets/services-hero/photos/birthday.webp'
+import livePopcornCounter from '../assets/gallery/live-popcorn-counter.jpg'
+import simmeringCateringPot from '../assets/gallery/simmering-catering-pot.jpg'
 import corporate from '../assets/services-hero/photos/corporate.webp'
 import './OurWorksHero.css'
 
 const photos = [
   ['Catering', catering],
-  ['Housewarming', housewarming],
-  ['Baby shower', babyShower],
+  ['Signature chicken roast', chickenRoastPlatter],
+  ['Floral stage arch', floralStageArch],
   ['Wedding', wedding],
-  ['Engagement', engagement],
-  ['Birthday', birthday],
+  ['Live popcorn counter', livePopcornCounter],
+  ['Traditional slow-cooked dish', simmeringCateringPot],
   ['Corporate event', corporate],
 ]
 
@@ -129,7 +129,7 @@ export default function OurWorksHero() {
               '--angle': `${slot * 4}deg`,
             }}>
               <div className="works-hero-motion">
-                <img src={image} alt={label} fetchPriority={slot === 0 ? 'high' : 'auto'} decoding="async" />
+                <img src={image} alt={label} fetchpriority={slot === 0 ? 'high' : 'auto'} decoding="async" />
               </div>
             </div>
           )

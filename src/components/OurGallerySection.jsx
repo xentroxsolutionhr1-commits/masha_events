@@ -3,37 +3,25 @@ import { usePublicContent, usePublicList } from '../services/publicData.js'
 import { resolveMediaUrl } from '../services/mediaUrl.js'
 import '@fontsource/cormorant-garamond/latin-400-italic.css'
 import './OurGallerySection.css'
-import galleryLeftPortrait from '../assets/gallery/gallery-left-portrait.webp'
-import gardenDiningSetup from '../assets/gallery/garden-dining-setup.webp'
-import galleryNightCateringEvent from '../assets/gallery/gallery-night-catering-event.webp'
-import galleryRightLandscape from '../assets/gallery/gallery-right-landscape.webp'
-import galleryRightPortrait from '../assets/gallery/gallery-right-portrait.webp'
+import floralStageArch from '../assets/gallery/floral-stage-arch.jpg'
+import chickenRoastPlatter from '../assets/gallery/chicken-roast-platter.jpg'
+import livePopcornCounter from '../assets/gallery/live-popcorn-counter.jpg'
 
 const photos = [
   {
-    name: 'entrance',
-    src: galleryLeftPortrait,
-    alt: 'Plated entrée with vegetables on an elegantly set table with flowers',
+    name: 'decor',
+    src: floralStageArch,
+    alt: 'Floral wedding stage arch decoration with pink and white roses',
   },
   {
-    name: 'buffet',
-    src: gardenDiningSetup,
-    alt: 'Garden dining table with white flowers, green foliage, and string lights',
+    name: 'cuisine',
+    src: chickenRoastPlatter,
+    alt: 'Signature spiced chicken roast prepared for catering service',
   },
   {
-    name: 'stage',
-    src: galleryNightCateringEvent,
-    alt: 'Outdoor evening catering event with string lights, dining tables, candlelit lanterns, and a buffet tent',
-  },
-  {
-    name: 'dining',
-    src: galleryRightLandscape,
-    alt: 'Banquet table with floral centerpiece in a chandelier-lit reception hall',
-  },
-  {
-    name: 'celebration',
-    src: galleryRightPortrait,
-    alt: 'Outdoor wedding reception table beneath string lights and a floral arch',
+    name: 'counter',
+    src: livePopcornCounter,
+    alt: 'Live fresh popcorn counter setup for events and celebrations',
   },
 ]
 
@@ -75,32 +63,25 @@ export default function OurGallerySection() {
         </header>
 
         <div className="our-gallery-photo-row" role="group" aria-label="Masha event gallery">
-          {[0, 1].map((column) => (
-            <div className="our-gallery-column" key={column}>
-              {displayPhotos.map((photo, index) => (
-                (index === displayPhotos.length - 1 ? 1 : index % 2) === column && (
-                  <figure
-                    className={`our-gallery-item our-gallery-item--${photo.name}`}
-                    key={photo.name}
-                    style={{ order: index }}
-                  >
-                    <img
-                      src={resolveMediaUrl(photo.src)}
-                      alt={photo.alt}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(event) => {
-                        const fallbackSrc = photos[index]?.src
-                        if (fallbackSrc && event.currentTarget.getAttribute('data-fallback-applied') !== 'true') {
-                          event.currentTarget.setAttribute('data-fallback-applied', 'true')
-                          event.currentTarget.src = fallbackSrc
-                        }
-                      }}
-                    />
-                  </figure>
-                )
-              ))}
-            </div>
+          {displayPhotos.map((photo, index) => (
+            <figure
+              className={`our-gallery-item our-gallery-item--${photo.name}`}
+              key={photo.name}
+            >
+              <img
+                src={resolveMediaUrl(photo.src)}
+                alt={photo.alt}
+                loading="lazy"
+                decoding="async"
+                onError={(event) => {
+                  const fallbackSrc = photos[index]?.src
+                  if (fallbackSrc && event.currentTarget.getAttribute('data-fallback-applied') !== 'true') {
+                    event.currentTarget.setAttribute('data-fallback-applied', 'true')
+                    event.currentTarget.src = fallbackSrc
+                  }
+                }}
+              />
+            </figure>
           ))}
         </div>
         <Link to="/events" className="our-gallery-link">

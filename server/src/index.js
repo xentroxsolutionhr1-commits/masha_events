@@ -16,6 +16,14 @@ const app = createApp(config, { logger })
 const server = app.listen(config.port, () => {
   logger.info(`Masha API listening on port ${config.port}`)
 })
+server.on('error', (error) => {
+  if (error?.code === 'EADDRINUSE') {
+    logger.error(`Port ${config.port} is already in use. Stop the existing server process and try again.`)
+  } else {
+    logger.error('HTTP server failed to start', { name: error?.name, code: error?.code, message: error?.message })
+  }
+  process.exit(1)
+})
 server.requestTimeout = 10 * 60 * 1000
 server.headersTimeout = 35_000
 

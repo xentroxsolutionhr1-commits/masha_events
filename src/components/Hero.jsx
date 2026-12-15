@@ -31,7 +31,7 @@ export default function Hero({ logoRef, logoTransitionStarted }) {
         src={heroPoster}
         alt=""
         aria-hidden="true"
-        fetchPriority="high"
+        fetchpriority="high"
         className={`absolute inset-0 z-0 h-full w-full scale-[1.06] object-cover object-center transition-opacity duration-700 ${
           videoPlaying ? 'opacity-0' : 'opacity-100'
         }`}
