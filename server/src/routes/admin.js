@@ -8,6 +8,7 @@ import { listEnvelope, parsePagination } from '../lib/pagination.js'
 import { writeAudit } from '../lib/audit.js'
 import { requireAdmin, requireCsrf } from '../middleware/auth.js'
 import { validateResourceInput } from '../lib/validation.js'
+import { deleteAsset } from '../services/cloudinary.js'
 import { defaultPackages, findPackageRecord } from '../lib/defaultPackages.js'
 import { createEnquiryPdf } from '../lib/enquiryPdf.js'
 
@@ -591,12 +592,47 @@ resourceRoutes.delete('/:resource/:id', asyncHandler(async (req, res) => {
   const record = await Model.findByIdAndDelete(id)
   if (!record) throw new HttpError(404, 'Resource was not found', 'not_found')
   await writeAudit(req, 'delete', resource, id)
-  const uploadedName = /^\/uploads\/([0-9a-f-]{36}\.(?:jpg|png|webp))$/i.exec(record.url || '')?.[1]
-  if (resource === 'media' && uploadedName && uploadedName === record.filename &&
-      path.basename(record.filename || '') === record.filename) {
-    await fs.unlink(path.join(req.app.locals.uploadDir, record.filename)).catch(() => {})
+  let cleanupWarning = ''
+  if (resource === 'media' && record.cloudinaryPublicId) {
+    try {
+      await deleteAsset(record.cloudinaryPublicId, record.cloudinaryResourceType || 'image')
+    } catch (error) {
+      console.error('Cloudinary media cleanup failed:', error.message)
+      cleanupWarning = 'The media record was deleted, but its Cloudinary asset could not be removed.'
+    }
   }
-  return res.json({ data: { id, deleted: true } })
+  if (resource === 'media' && !record.cloudinaryPublicId) {
+    const mediaUrl = String(record.url || '')
+    const mediaFilename = String(record.filename || '')
+    let urlFilename = ''
+    let mediaDirectory = null
+
+    const regularImage = /^\/uploads\/([0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|gif|avif))$/i.exec(mediaUrl)
+    const portfolioPhoto = /^\/api\/public\/event-media\/photo\/([0-9a-f-]{36}\.(?:jpg|png|webp))$/i.exec(mediaUrl)
+    const portfolioVideo = /^\/api\/public\/event-media\/video\/([0-9a-f-]{36}\.(?:mp4|webm))$/i.exec(mediaUrl)
+
+    if (regularImage) {
+      urlFilename = regularImage[1]
+      mediaDirectory = req.app.locals.uploadDir
+    } else if (portfolioPhoto) {
+      urlFilename = portfolioPhoto[1]
+      mediaDirectory = path.join(req.app.locals.uploadDir, '.portfolio')
+    } else if (portfolioVideo) {
+      urlFilename = portfolioVideo[1]
+      mediaDirectory = path.join(req.app.locals.videoUploadDir, '.portfolio')
+    }
+
+    if (urlFilename && urlFilename === mediaFilename &&
+        path.basename(mediaFilename) === mediaFilename) {
+      await fs.unlink(path.join(mediaDirectory, mediaFilename)).catch((error) => {
+        if (error.code !== 'ENOENT') {
+          console.error('Local media cleanup failed:', error.message)
+          cleanupWarning = 'The media record was deleted, but its local file could not be removed.'
+        }
+      })
+    }
+  }
+  return res.json({ data: { id, deleted: true, ...(cleanupWarning ? { warning: cleanupWarning } : {}) } })
 }))
 
 export default resourceRoutes

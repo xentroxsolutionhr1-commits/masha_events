@@ -1,4 +1,4 @@
-import crypto from 'node:crypto'
+﻿import crypto from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
@@ -52,7 +52,8 @@ export function createApp(config, options = {}) {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'none'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'https://res.cloudinary.com'],
+        mediaSrc: ["'self'", 'https://res.cloudinary.com'],
         baseUri: ["'none'"],
         frameAncestors: ["'none'"],
       },

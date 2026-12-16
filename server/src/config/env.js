@@ -19,12 +19,18 @@ export function getConfig(env = process.env) {
   if (maxUploadBytes > 20 * 1024 * 1024) throw new Error('MAX_UPLOAD_BYTES cannot exceed 20971520')
   const maxVideoUploadBytes = integer(env, 'MAX_VIDEO_UPLOAD_BYTES', 104857600)
   if (maxVideoUploadBytes > 100 * 1024 * 1024) throw new Error('MAX_VIDEO_UPLOAD_BYTES cannot exceed 104857600')
-  const videoUploadDir = env.VIDEO_UPLOAD_DIR || (production ? '' : './uploads/videos')
-  if (production && !videoUploadDir) {
-    throw new Error('VIDEO_UPLOAD_DIR must point to a mounted persistent video volume in production')
+  const cloudinaryCloudName = env.CLOUDINARY_CLOUD_NAME || ''
+  const cloudinaryApiKey = env.CLOUDINARY_API_KEY || ''
+  const cloudinaryApiSecret = env.CLOUDINARY_API_SECRET || ''
+  const cloudinaryConfigured = Boolean(cloudinaryCloudName && cloudinaryApiKey && cloudinaryApiSecret)
+
+  if ([cloudinaryCloudName, cloudinaryApiKey, cloudinaryApiSecret].some(Boolean) && !cloudinaryConfigured) {
+    throw new Error('All three Cloudinary environment variables must be configured together')
   }
-  if (production && !path.isAbsolute(videoUploadDir)) {
-    throw new Error('VIDEO_UPLOAD_DIR must be an absolute path to persistent storage in production')
+
+  const videoUploadDir = env.VIDEO_UPLOAD_DIR || './uploads/videos'
+  if (production && !cloudinaryConfigured && !path.isAbsolute(videoUploadDir)) {
+    throw new Error('VIDEO_UPLOAD_DIR must be an absolute path when Cloudinary is not configured')
   }
 
   return {
@@ -44,6 +50,7 @@ export function getConfig(env = process.env) {
     menuVisionApiKey: env.OPENAI_API_KEY || '',
     menuVisionModel: env.OPENAI_MENU_VISION_MODEL || 'gpt-4.1-mini',
     videoUploadDir,
+    cloudinaryConfigured,
     maxVideoUploadBytes,
     loginWindowMs: integer(env, 'LOGIN_WINDOW_MS', 900000),
     loginMaxAttempts: integer(env, 'LOGIN_MAX_ATTEMPTS', 8),

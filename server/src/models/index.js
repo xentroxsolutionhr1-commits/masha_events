@@ -145,6 +145,8 @@ export const Media = model('Media', {
   altText: strings(300),
   url: { ...strings(1000), required: true },
   filename: { ...strings(200), required: true },
+  cloudinaryPublicId: strings(300),
+  cloudinaryResourceType: { type: String, enum: ['', 'image', 'video', 'raw'], default: '' },
   mimeType: { ...strings(80), required: true },
   size: { type: Number, required: true, min: 1 },
   galleryPlacements: {
@@ -199,6 +201,8 @@ export const VideoTestimonial = model('VideoTestimonial', {
   eventType: { ...strings(120), default: '' },
   videoUrl: { ...strings(1000), required: true },
   storageKey: { ...strings(100), required: true, match: /^[0-9a-f-]{36}\.(mp4|webm)$/ },
+  cloudinaryPublicId: strings(300),
+  cloudinaryResourceType: { type: String, enum: ['', 'video'], default: '' },
   posterUrl: { ...strings(1000), default: '' },
   mimeType: { type: String, enum: ['video/mp4', 'video/webm'], required: true },
   size: { type: Number, required: true, min: 1, max: 104857600 },

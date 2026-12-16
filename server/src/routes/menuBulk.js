@@ -1,4 +1,4 @@
-﻿import crypto from 'node:crypto'
+import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -10,6 +10,7 @@ import { writeAudit } from '../lib/audit.js'
 import { asyncHandler, HttpError } from '../lib/errors.js'
 import { requireAdmin, requireCsrf } from '../middleware/auth.js'
 import { detectImageType } from './uploads.js'
+import { uploadBuffer } from '../services/cloudinary.js'
 
 const router = express.Router()
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -184,23 +185,54 @@ async function recognizeImage(config, image, categories) {
 
 async function persistImage(req, image, name) {
   const { uploadDir } = req.app.locals
-  const { filename, url } = imageLocation(image)
-  const destination = path.join(uploadDir, filename)
-  const temporary = path.join(uploadDir, `.${crypto.randomUUID()}.tmp`)
-  await fs.mkdir(uploadDir, { recursive: true })
-  try {
-    await fs.writeFile(temporary, image.file.buffer, { flag: 'wx', mode: 0o640 })
-    await fs.link(temporary, destination).catch(async (error) => {
-      if (error.code !== 'EEXIST' || await uploadedHash(uploadDir, filename) !== image.hash) throw error
+  const { filename } = imageLocation(image)
+  let url
+  let uploaded
+
+  if (req.app.locals.config.cloudinaryConfigured) {
+    uploaded = await uploadBuffer(image.file.buffer, {
+      public_id: `bulk-${image.hash}`,
+      resource_type: 'image',
     })
-  } finally {
-    await fs.unlink(temporary).catch(() => {})
+    url = uploaded.secure_url
+  } else {
+    url = `/uploads/${filename}`
+    const destination = path.join(uploadDir, filename)
+    const temporary = path.join(uploadDir, `.${crypto.randomUUID()}.tmp`)
+
+    await fs.mkdir(uploadDir, { recursive: true })
+    try {
+      await fs.writeFile(temporary, image.file.buffer, { flag: 'wx', mode: 0o640 })
+      await fs.link(temporary, destination).catch(async (error) => {
+        if (error.code !== 'EEXIST' || await uploadedHash(uploadDir, filename) !== image.hash) throw error
+      })
+    } finally {
+      await fs.unlink(temporary).catch(() => {})
+    }
   }
-  await Media.updateOne({ _id: image.hash.slice(0, 24) }, { $setOnInsert: {
-    filename, url, title: name, altText: name, mimeType: image.type.type, size: image.file.size, isPublished: false,
-  } }, { upsert: true, runValidators: true }).catch(async (error) => {
+
+  await Media.updateOne(
+    { _id: image.hash.slice(0, 24) },
+    {
+      $setOnInsert: {
+        filename,
+        url,
+        title: name,
+        altText: name,
+        mimeType: image.type.type,
+        size: uploaded?.bytes || image.file.size,
+        ...(uploaded ? {
+          cloudinaryPublicId: uploaded.public_id,
+          cloudinaryResourceType: 'image',
+        } : {}),
+        isPublished: false,
+      },
+    },
+    { upsert: true, runValidators: true },
+  ).catch(async (error) => {
     if (error.code !== 11000 || !await Media.exists({ _id: image.hash.slice(0, 24), url })) throw error
   })
+
   return url
 }
 
@@ -310,7 +342,7 @@ router.post('/:id/save', bulkUpload, asyncHandler(async (req, res) => {
     return sendSaved(previous)
   }
   if (!await Category.exists({ _id: categoryId, isPublished: true })) throw new HttpError(422, 'Choose an existing published menu category.')
-  if (image && req.app.locals.config.production && !path.isAbsolute(req.app.locals.config.uploadDir)) {
+  if (image && req.app.locals.config.production && !req.app.locals.config.cloudinaryConfigured && !path.isAbsolute(req.app.locals.config.uploadDir)) {
     throw new HttpError(503, 'Bulk uploads require UPLOAD_DIR to point to a mounted persistent volume.')
   }
   const duplicate = await findDuplicate(req, image, name, categoryId, reuseImage)

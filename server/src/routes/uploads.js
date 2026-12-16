@@ -9,6 +9,7 @@ import { asyncHandler, HttpError } from '../lib/errors.js'
 import { writeAudit } from '../lib/audit.js'
 import { requireAdmin, requireCsrf } from '../middleware/auth.js'
 import { detectVideoType, receiveVideo } from './videoReviews.js'
+import { uploadBuffer, uploadFile as uploadCloudinaryFile, deleteAsset } from '../services/cloudinary.js'
 
 const receiveImage = (req, res, next) => multer({
   storage: multer.memoryStorage(),
@@ -52,9 +53,13 @@ function mediaRecord(document) {
 
 function localImageFilename(record) {
   const allowed = '(?:jpg|jpeg|png|webp|gif|avif)'
-  const urlFilename = new RegExp(`^/uploads/([0-9a-f-]{36}\\.${allowed})$`, 'i').exec(record.url || '')?.[1]
+  const url = String(record.url || '')
+  const urlFilename = new RegExp(`^/uploads/([0-9a-f-]{36}\\.${allowed})$`, 'i').exec(url)?.[1]
+  const portfolioFilename = new RegExp(`^/api/public/event-media/photo/([0-9a-f-]{36}\\.${allowed})$`, 'i').exec(url)?.[1]
+  const expected = urlFilename || portfolioFilename
   const filename = String(record.filename || '')
-  if (!urlFilename || filename !== urlFilename || path.basename(filename) !== filename) return null
+
+  if (!expected || filename !== expected || path.basename(filename) !== filename) return null
   return filename
 }
 
@@ -71,10 +76,22 @@ async function imageHasOtherReferences(record) {
 }
 
 async function unlinkImageIfUnreferenced(req, record) {
+  if (await imageHasOtherReferences(record)) return
+
+  if (record.cloudinaryPublicId) {
+    await deleteAsset(record.cloudinaryPublicId, record.cloudinaryResourceType || 'image')
+    return
+  }
+
   const filename = localImageFilename(record)
-  if (!filename || await imageHasOtherReferences(record)) return
+  if (!filename) return
+
+  const directory = String(record.url || '').startsWith('/api/public/event-media/photo/')
+    ? path.join(req.app.locals.uploadDir, '.portfolio')
+    : req.app.locals.uploadDir
+
   try {
-    await fs.unlink(path.join(req.app.locals.uploadDir, filename))
+    await fs.unlink(path.join(directory, filename))
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
   }
@@ -94,6 +111,7 @@ function uploadFile(req) {
 const storeImage = asyncHandler(async (req, res) => {
   const file = uploadFile(req)
   if (!file) throw new HttpError(400, 'Choose an image to upload', 'upload_missing')
+
   const type = detectImageType(file.buffer, file.mimetype)
   if (req.portfolioUpload && !['image/jpeg', 'image/png', 'image/webp'].includes(type?.type)) {
     throw new HttpError(415, 'Choose a valid JPEG, PNG or WebP photograph', 'unsupported_image')
@@ -101,51 +119,89 @@ const storeImage = asyncHandler(async (req, res) => {
   if (!type) {
     throw new HttpError(415, 'Only valid JPEG, PNG, WebP, GIF, and AVIF images are accepted', 'unsupported_image')
   }
+
   const filename = `${crypto.randomUUID()}${type.ext}`
-  const directory = req.portfolioUpload ? path.join(req.app.locals.uploadDir, '.portfolio') : req.app.locals.uploadDir
-  const destination = path.join(directory, filename)
-  await fs.mkdir(directory, { recursive: true })
-  await fs.writeFile(destination, file.buffer, { flag: 'wx', mode: 0o640 })
+  const filenameLabel = path.basename(file.originalname || 'Event image')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180) || 'Event image'
+
+  const description = typeof req.body.description === 'string'
+    ? req.body.description.slice(0, 500)
+    : filenameLabel
+  const altText = typeof req.body.altText === 'string'
+    ? req.body.altText.slice(0, 300)
+    : filenameLabel
+  const rawPlacement = req.galleryPlacement || (typeof req.body.galleryPlacement === 'string'
+    ? req.body.galleryPlacement
+    : typeof req.body.galleryPlacements === 'string'
+      ? req.body.galleryPlacements
+      : '')
+  const placements = !req.portfolioUpload && rawPlacement && galleryPlacements.has(rawPlacement)
+    ? [rawPlacement]
+    : []
+
+  let uploaded
+  let localPath
+  let record
+
   try {
-    const filenameLabel = path.basename(file.originalname || 'Event image')
-      .replace(/\.[^.]+$/, '')
-      .replace(/[-_]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 180) || 'Event image'
-    const description = typeof req.body.description === 'string'
-      ? req.body.description.slice(0, 500)
-      : filenameLabel
-    const altText = typeof req.body.altText === 'string'
-      ? req.body.altText.slice(0, 300)
-      : filenameLabel
-    const rawPlacement = req.galleryPlacement || (typeof req.body.galleryPlacement === 'string'
-      ? req.body.galleryPlacement
-      : typeof req.body.galleryPlacements === 'string'
-        ? req.body.galleryPlacements
-        : '')
-    const placements = !req.portfolioUpload && rawPlacement && galleryPlacements.has(rawPlacement) ? [rawPlacement] : []
-    const record = await Media.create({
+    let url
+
+    if (req.app.locals.config.cloudinaryConfigured) {
+      uploaded = await uploadBuffer(file.buffer, {
+        public_id: `image-${crypto.randomUUID()}`,
+      })
+      url = uploaded.secure_url
+    } else {
+      const directory = req.portfolioUpload
+        ? path.join(req.app.locals.uploadDir, '.portfolio')
+        : req.app.locals.uploadDir
+      localPath = path.join(directory, filename)
+      await fs.mkdir(directory, { recursive: true })
+      await fs.writeFile(localPath, file.buffer, { flag: 'wx', mode: 0o640 })
+      url = req.portfolioUpload
+        ? `/api/public/event-media/photo/${filename}`
+        : `/uploads/${filename}`
+    }
+
+    record = await Media.create({
       title: typeof req.body.title === 'string' ? req.body.title.slice(0, 180) : filenameLabel,
       description,
       alt: typeof req.body.alt === 'string' ? req.body.alt.slice(0, 300) : altText,
       altText,
       filename,
-      url: req.portfolioUpload ? `/api/public/event-media/photo/${filename}` : `/uploads/${filename}`,
+      url,
+      ...(uploaded ? {
+        cloudinaryPublicId: uploaded.public_id,
+        cloudinaryResourceType: 'image',
+      } : {}),
       mimeType: type.type,
-      size: file.size,
+      size: uploaded?.bytes || file.size,
       galleryPlacements: placements,
       isPublished: placements.length > 0,
       displayOrder: 0,
     })
-    await writeAudit(req, 'upload', 'media', record._id, { filename, size: file.size })
-    const savedRecord = typeof record.toObject === 'function' ? record.toObject() : { ...record }
-    savedRecord.id = String(savedRecord._id || savedRecord.id)
-    delete savedRecord._id
-    delete savedRecord.__v
-    return res.status(201).json({ data: savedRecord })
+
+    await writeAudit(req, 'upload', 'media', record._id, {
+      filename,
+      ...(uploaded ? { cloudinaryPublicId: uploaded.public_id } : {}),
+      size: file.size,
+    })
+
+    return res.status(201).json({ data: mediaRecord(record) })
   } catch (error) {
-    await fs.unlink(destination).catch(() => {})
+    if (record?._id) {
+      await Media.findByIdAndDelete(record._id).catch(() => {})
+    }
+    if (uploaded?.public_id) {
+      await deleteAsset(uploaded.public_id, 'image').catch(() => {})
+    }
+    if (localPath) {
+      await fs.unlink(localPath).catch(() => {})
+    }
     throw error
   }
 })
@@ -164,6 +220,7 @@ router.put('/events-gallery/:id', requireAdmin, requireCsrf, acceptMultipart, as
   if (!mongoose.isValidObjectId(req.params.id)) {
     throw new HttpError(400, 'Invalid media id', 'invalid_id')
   }
+
   const existing = await Media.findOne({
     _id: req.params.id,
     galleryPlacements: 'events-gallery',
@@ -175,64 +232,91 @@ router.put('/events-gallery/:id', requireAdmin, requireCsrf, acceptMultipart, as
 
   const file = uploadFile(req)
   if (!file) throw new HttpError(400, 'Choose a replacement image', 'upload_missing')
+
   const type = detectImageType(file.buffer, file.mimetype)
   if (!type) {
     throw new HttpError(415, 'Only valid JPEG, PNG, WebP, GIF, and AVIF images are accepted', 'unsupported_image')
   }
 
   const filename = `${crypto.randomUUID()}${type.ext}`
-  const destination = path.join(req.app.locals.uploadDir, filename)
-  await fs.mkdir(req.app.locals.uploadDir, { recursive: true })
-  await fs.writeFile(destination, file.buffer, { flag: 'wx', mode: 0o640 })
+  const cloudinaryEnabled = req.app.locals.config.cloudinaryConfigured
+  let uploaded
+  let localPath
 
-  let updated
   try {
-    updated = await Media.findOneAndUpdate(
-      { _id: req.params.id, galleryPlacements: ['events-gallery'] },
-      {
-        $set: {
-          filename,
-          url: `/uploads/${filename}`,
-          mimeType: type.type,
-          size: file.size,
-        },
+    let url
+    if (cloudinaryEnabled) {
+      uploaded = await uploadBuffer(file.buffer, {
+        public_id: `gallery-${crypto.randomUUID()}`,
+        resource_type: 'image',
+      })
+      url = uploaded.secure_url
+    } else {
+      const directory = req.portfolioUpload
+        ? path.join(req.app.locals.uploadDir, '.portfolio')
+        : req.app.locals.uploadDir
+      localPath = path.join(directory, filename)
+      await fs.mkdir(directory, { recursive: true })
+      await fs.writeFile(localPath, file.buffer, { flag: 'wx', mode: 0o640 })
+      url = req.portfolioUpload
+        ? `/api/public/event-media/photo/${filename}`
+        : `/uploads/${filename}`
+    }
+
+    const update = {
+      $set: {
+        filename,
+        url,
+        mimeType: type.type,
+        size: uploaded?.bytes || file.size,
+        ...(uploaded ? {
+          cloudinaryPublicId: uploaded.public_id,
+          cloudinaryResourceType: 'image',
+        } : {}),
       },
+    }
+    if (!uploaded) {
+      update.$unset = { cloudinaryPublicId: 1, cloudinaryResourceType: 1 }
+    }
+
+    const updated = await Media.findOneAndUpdate(
+      { _id: req.params.id, galleryPlacements: 'events-gallery' },
+      update,
       { new: true, runValidators: true },
     )
+
+    if (!updated) {
+      throw new HttpError(404, 'Events Gallery image was not found', 'not_found')
+    }
+
+    const warnings = []
+    try {
+      await writeAudit(req, 'update', 'media', req.params.id, {
+        fields: ['url', 'filename', 'mimeType', 'size'],
+        galleryPlacement: 'events-gallery',
+      })
+    } catch (error) {
+      logGalleryOperationIssue(req, 'Failed to audit an Events Gallery image replacement', error, req.params.id)
+      warnings.push('The image was replaced, but the audit log could not be written.')
+    }
+
+    try {
+      await unlinkImageIfUnreferenced(req, existing)
+    } catch (error) {
+      logGalleryOperationIssue(req, 'Failed to clean up the replaced Events Gallery image', error, req.params.id)
+      warnings.push('The previous image could not be removed from storage.')
+    }
+
+    return res.json({ data: { ...mediaRecord(updated), warnings } })
   } catch (error) {
-    await fs.unlink(destination).catch((cleanupError) => {
-      if (cleanupError.code !== 'ENOENT') {
-        logGalleryOperationIssue(req, 'Failed to remove a staged replacement image', cleanupError, req.params.id)
-      }
-    })
+    if (uploaded?.public_id) {
+      await deleteAsset(uploaded.public_id, 'image').catch(() => {})
+    }
+    if (localPath) {
+      await fs.unlink(localPath).catch(() => {})
+    }
     throw error
   }
-  if (!updated) {
-    await fs.unlink(destination).catch((cleanupError) => {
-      if (cleanupError.code !== 'ENOENT') {
-        logGalleryOperationIssue(req, 'Failed to remove a staged replacement image', cleanupError, req.params.id)
-      }
-    })
-    throw new HttpError(404, 'Events Gallery image was not found', 'not_found')
-  }
-
-  const warnings = []
-  try {
-    await writeAudit(req, 'update', 'media', req.params.id, {
-      fields: ['url', 'filename', 'mimeType', 'size'],
-      galleryPlacement: 'events-gallery',
-    })
-  } catch (error) {
-    logGalleryOperationIssue(req, 'Failed to audit an Events Gallery image replacement', error, req.params.id)
-    warnings.push('The image was replaced, but the audit log could not be written.')
-  }
-  try {
-    await unlinkImageIfUnreferenced(req, existing)
-  } catch (error) {
-    logGalleryOperationIssue(req, 'Failed to clean up the replaced Events Gallery image', error, req.params.id)
-    warnings.push('The previous image could not be removed from storage.')
-  }
-  return res.json({ data: { ...mediaRecord(updated), warnings } })
 }))
 
 router.delete('/events-gallery/:id', requireAdmin, requireCsrf, asyncHandler(async (req, res) => {
@@ -311,8 +395,8 @@ router.post('/events-gallery', requireAdmin, requireCsrf, acceptMultipart, (req,
 function requirePortfolioStorage(configKey) {
   return (req, _res, next) => {
     const config = req.app.locals.config
-    if (config.production && !path.isAbsolute(config[configKey] || '')) {
-      return next(new HttpError(503, 'Event uploads need a persistent media volume configured by your site administrator.', 'storage_unavailable'))
+    if (config.production && !config.cloudinaryConfigured && !path.isAbsolute(config[configKey] || '')) {
+      return next(new HttpError(503, 'Event uploads need Cloudinary or a persistent media volume configured by your site administrator.', 'storage_unavailable'))
     }
     return next()
   }
@@ -325,34 +409,72 @@ router.post('/event-photo', requireAdmin, requireCsrf, requirePortfolioStorage('
   })
 
 router.post('/event-video', requireAdmin, requireCsrf, requirePortfolioStorage('videoUploadDir'),
-  (req, _res, next) => {
-    req.videoUploadDirectory = path.join(req.app.locals.videoUploadDir, '.portfolio')
-    next()
-  },
   receiveVideo, asyncHandler(async (req, res) => {
     const file = req.file
     if (!file) throw new HttpError(400, 'Choose an MP4 or WebM video', 'upload_missing')
-    let destination
+
+    let uploaded
+    let localPath
     let record
+
     try {
       const type = await detectVideoType(file.path, file.mimetype, file.originalname)
       if (!type) throw new HttpError(415, 'Choose a valid MP4 or WebM video', 'unsupported_video')
+
       const filename = `${crypto.randomUUID()}${type.ext}`
-      destination = path.join(req.videoUploadDirectory, filename)
-      await fs.rename(file.path, destination)
+      let url
+
+      if (req.app.locals.config.cloudinaryConfigured) {
+        uploaded = await uploadCloudinaryFile(file.path, {
+          public_id: `event-video-${crypto.randomUUID()}`,
+          resource_type: 'video',
+        })
+        url = uploaded.secure_url
+      } else {
+        const directory = path.join(req.app.locals.videoUploadDir, '.portfolio')
+        await fs.mkdir(directory, { recursive: true })
+        localPath = path.join(directory, filename)
+        await fs.rename(file.path, localPath)
+        url = `/api/public/event-media/video/${filename}`
+      }
+
       record = await Media.create({
         title: path.basename(file.originalname, path.extname(file.originalname)).slice(0, 180),
         filename,
         mimeType: type.mimeType,
-        url: `/api/public/event-media/video/${filename}`,
-        size: file.size,
+        url,
+        size: uploaded?.bytes || file.size,
+        ...(uploaded ? {
+          cloudinaryPublicId: uploaded.public_id,
+          cloudinaryResourceType: 'video',
+        } : {}),
         isPublished: false,
       })
-      await writeAudit(req, 'upload', 'media', record._id, { filename, size: file.size })
+
+      await writeAudit(req, 'upload', 'media', record._id, {
+        filename,
+        ...(uploaded ? { cloudinaryPublicId: uploaded.public_id } : {}),
+        size: uploaded?.bytes || file.size,
+      })
+
       return res.status(201).json({ data: mediaRecord(record) })
     } catch (error) {
-      if (!record) await Promise.allSettled([file.path, destination].filter(Boolean).map((target) => fs.unlink(target)))
+      if (record?._id) {
+        await Media.findByIdAndDelete(record._id).catch(() => {})
+      }
+      if (uploaded?.public_id) {
+        await deleteAsset(uploaded.public_id, 'video').catch(() => {})
+      }
+      if (localPath) {
+        await fs.unlink(localPath).catch(() => {})
+      }
       throw error
+    } finally {
+      await fs.unlink(file.path).catch((cleanupError) => {
+        if (cleanupError.code !== 'ENOENT') {
+          console.error('Temporary event video cleanup failed:', cleanupError.message)
+        }
+      })
     }
   }))
 
