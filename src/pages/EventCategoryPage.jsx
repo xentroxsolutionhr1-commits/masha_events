@@ -2,8 +2,37 @@
 import { Link, useParams } from 'react-router-dom'
 import { apiRequest } from '../services/api.js'
 import { eventCategoryImages } from '../services/defaultImageAssets.js'
+import { eventCategories } from '../services/eventCategories.js'
 import { applyPageMetadata } from '../seo.js'
 import { eventDate, PortfolioBreadcrumb, PortfolioImage } from './EventPortfolio.jsx'
+
+const bundledCategoryEvents = {
+  weddings: [
+    { id: 'bundled-wedding-reception', slug: 'wedding-reception', title: 'Wedding Reception', shortDescription: 'Elegant dining and polished hospitality for a memorable wedding celebration.' },
+    { id: 'bundled-wedding-celebration', slug: 'wedding-celebration', title: 'Wedding Celebration', shortDescription: 'Thoughtfully prepared cuisine and graceful arrangements for family and friends.' },
+  ],
+  'corporate-events': [
+    { id: 'bundled-corporate-gala', slug: 'corporate-gala-dinner', title: 'Corporate Gala Dinner', shortDescription: 'A refined dining experience for company celebrations and formal gatherings.' },
+    { id: 'bundled-conference-catering', slug: 'conference-catering', title: 'Conference Catering', shortDescription: 'Well-timed refreshments and meals for meetings and conferences.' },
+  ],
+  'private-events': [
+    { id: 'bundled-garden-celebration', slug: 'garden-celebration', title: 'Garden Celebration', shortDescription: 'Fresh cuisine and welcoming service for a relaxed outdoor gathering.' },
+    { id: 'bundled-private-gathering', slug: 'private-gathering', title: 'Private Gathering', shortDescription: 'Thoughtful catering for a meaningful celebration with your closest guests.' },
+  ],
+  'birthday-parties': [
+    { id: 'bundled-milestone-birthday', slug: 'milestone-birthday-party', title: 'Milestone Birthday Party', shortDescription: 'A festive menu and beautiful arrangements for a special birthday.' },
+    { id: 'bundled-birthday-dessert', slug: 'birthday-dessert-table', title: 'Birthday Dessert Table', shortDescription: 'A colorful dessert spread for a joyful birthday celebration.' },
+  ],
+}
+
+function bundledCategory(slug) {
+  const staticCategory = eventCategories.find((category) => category.slug === slug)
+  if (!staticCategory) return null
+  return {
+    ...staticCategory,
+    coverImage: eventCategoryImages[slug] || '',
+  }
+}
 
 function CategoryListing({ slug }) {
   const [data, setData] = useState(null)
@@ -19,10 +48,18 @@ function CategoryListing({ slug }) {
       const category = categories.find((item) => item.slug?.toLowerCase() === slug.toLowerCase()) ||
         categories.find((item) => item.slug === events[0]?.category?.slug) ||
         categories.find((item) => (item.title || item.name)?.toLowerCase() === slug.toLowerCase().replace(/[-_]+/g, ' '))
-      if (!category) setError('This event category is unavailable.')
-      else setData({ category, events })
+      if (category) {
+        setData({ category, events })
+      } else {
+        const fallbackCategory = bundledCategory(slug)
+        if (fallbackCategory) setData({ category: fallbackCategory, events: bundledCategoryEvents[slug] || [] })
+        else setError('This event category is unavailable.')
+      }
     }).catch((failure) => {
-      if (active) setError(failure.status === 404 ? 'This event category is unavailable.' : 'Events could not be loaded. Please try again.')
+      if (!active) return
+      const fallbackCategory = bundledCategory(slug)
+      if (fallbackCategory) setData({ category: fallbackCategory, events: bundledCategoryEvents[slug] || [] })
+      else setError(failure.status === 404 ? 'This event category is unavailable.' : 'Events could not be loaded. Please try again.')
     })
     return () => { active = false }
   }, [slug])

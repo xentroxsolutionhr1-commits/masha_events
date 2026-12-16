@@ -15,78 +15,47 @@ import {
   eventCategoryImages,
   serviceImages,
 } from '../services/defaultImageAssets.js'
-import galleryLeftPortrait from '../assets/gallery/gallery-left-portrait.webp'
-import gardenDiningSetup from '../assets/gallery/garden-dining-setup.webp'
-import galleryNightCateringEvent from '../assets/gallery/gallery-night-catering-event.webp'
-import galleryRightLandscape from '../assets/gallery/gallery-right-landscape.webp'
-import galleryRightPortrait from '../assets/gallery/gallery-right-portrait.webp'
 import gardenCateringSetup from '../assets/gallery/garden-catering-setup.webp'
 
 const DEFAULT_HOME_GALLERY_MEDIA = [
   {
-    title: 'Plated Entrée & Table Setting',
-    alt: 'Plated entrée with vegetables on an elegantly set table with flowers',
-    altText: 'Plated entrée with vegetables on an elegantly set table with flowers',
-    description: 'Plated entrée with vegetables on an elegantly set table with flowers',
-    url: galleryLeftPortrait,
-    filename: 'gallery-left-portrait.webp',
-    mimeType: 'image/webp',
-    size: 149162,
+    title: 'Floral Stage Arch Decoration',
+    alt: 'Floral wedding stage arch decoration with pink and white roses',
+    altText: 'Floral wedding stage arch decoration with pink and white roses',
+    description: 'Floral wedding stage arch decoration with pink and white roses',
+    url: '/images/gallery/floral-stage-arch.jpg',
+    filename: 'floral-stage-arch.jpg',
+    mimeType: 'image/jpeg',
+    size: 197541,
     galleryPlacements: ['home-gallery'],
     isPublished: true,
     displayOrder: 0,
   },
   {
-    title: 'Garden Dining Table',
-    alt: 'Garden dining table with white flowers, green foliage, and string lights',
-    altText: 'Garden dining table with white flowers, green foliage, and string lights',
-    description: 'Garden dining table with white flowers, green foliage, and string lights',
-    url: gardenDiningSetup,
-    filename: 'garden-dining-setup.webp',
-    mimeType: 'image/webp',
-    size: 130220,
+    title: 'Signature Spiced Chicken Roast',
+    alt: 'Signature spiced chicken roast prepared for catering service',
+    altText: 'Signature spiced chicken roast prepared for catering service',
+    description: 'Signature spiced chicken roast prepared for catering service',
+    url: '/images/gallery/chicken-roast-platter.jpg',
+    filename: 'chicken-roast-platter.jpg',
+    mimeType: 'image/jpeg',
+    size: 289742,
     galleryPlacements: ['home-gallery'],
     isPublished: true,
     displayOrder: 1,
   },
   {
-    title: 'Evening Catering Celebration',
-    alt: 'Outdoor evening catering event with string lights, dining tables, candlelit lanterns, and a buffet tent',
-    altText: 'Outdoor evening catering event with string lights, dining tables, candlelit lanterns, and a buffet tent',
-    description: 'Outdoor evening catering event with string lights, dining tables, candlelit lanterns, and a buffet tent',
-    url: galleryNightCateringEvent,
-    filename: 'gallery-night-catering-event.webp',
-    mimeType: 'image/webp',
-    size: 183062,
+    title: 'Live Popcorn Counter Setup',
+    alt: 'Live fresh popcorn counter setup for events and celebrations',
+    altText: 'Live fresh popcorn counter setup for events and celebrations',
+    description: 'Live fresh popcorn counter setup for events and celebrations',
+    url: '/images/gallery/live-popcorn-counter.jpg',
+    filename: 'live-popcorn-counter.jpg',
+    mimeType: 'image/jpeg',
+    size: 176671,
     galleryPlacements: ['home-gallery'],
     isPublished: true,
     displayOrder: 2,
-  },
-  {
-    title: 'Chandelier Reception Banquet',
-    alt: 'Banquet table with floral centerpiece in a chandelier-lit reception hall',
-    altText: 'Banquet table with floral centerpiece in a chandelier-lit reception hall',
-    description: 'Banquet table with floral centerpiece in a chandelier-lit reception hall',
-    url: galleryRightLandscape,
-    filename: 'gallery-right-landscape.webp',
-    mimeType: 'image/webp',
-    size: 137600,
-    galleryPlacements: ['home-gallery'],
-    isPublished: true,
-    displayOrder: 3,
-  },
-  {
-    title: 'Outdoor Wedding Reception',
-    alt: 'Outdoor wedding reception table beneath string lights and a floral arch',
-    altText: 'Outdoor wedding reception table beneath string lights and a floral arch',
-    description: 'Outdoor wedding reception table beneath string lights and a floral arch',
-    url: galleryRightPortrait,
-    filename: 'gallery-right-portrait.webp',
-    mimeType: 'image/webp',
-    size: 196596,
-    galleryPlacements: ['home-gallery'],
-    isPublished: true,
-    displayOrder: 4,
   },
 ]
 
@@ -393,7 +362,7 @@ function CustomizationEnquiryDetails({ plan }) {
     ['Venue and serving time', [plan.location, plan.servingTime]],
     ['Selected package', [plan.packageName]],
     ['Food menu', [foodPreferences[plan.foodPreference], ...meals.flatMap(({ name, dishes }) => [name, ...dishes.map((dish) => dish.name)]),
-      ...(plan.dishes || []).filter(({ id }) => !includedDishIds.has(id)).map(({ name }) => name), plan.foodNotes]],
+    ...(plan.dishes || []).filter(({ id }) => !includedDishIds.has(id)).map(({ name }) => name), plan.foodNotes]],
     ['Included services', serviceText(plan.included.filter(({ id }) => !id.endsWith('-counter')))],
     ['Optional add-ons', serviceText(plan.addOns.filter(({ id }) => !id.endsWith('-counter')))],
     ['Service upgrades', serviceText(plan.upgrades)],
@@ -1375,10 +1344,12 @@ const serviceFields = [
 
 const pricingFields = [
   field('image', 'Package photograph', 'media', { wide: true }),
-  field('priceMethod', 'Pricing method', 'select', { options: [
-    { value: 'per-guest', label: 'Per guest' }, { value: 'per-event', label: 'Fixed event price' },
-    { value: 'combined', label: 'Per guest plus fixed event charges' },
-  ] }),
+  field('priceMethod', 'Pricing method', 'select', {
+    options: [
+      { value: 'per-guest', label: 'Per guest' }, { value: 'per-event', label: 'Fixed event price' },
+      { value: 'combined', label: 'Per guest plus fixed event charges' },
+    ]
+  }),
   field('guestPaise', 'Starting price per guest (₹)', 'money', {
     required: true,
     when: ({ priceMethod }) => ['per-guest', 'combined'].includes(priceMethod),
@@ -1442,9 +1413,11 @@ function CataloguePricingPanel({ kind }) {
       field('name', 'Bundle name', 'text', { required: true }),
       field('description', 'Short description', 'textarea', { wide: true, maxLength: 500, required: true }),
       field('image', 'Meal photograph', 'media', { wide: true }),
-      field('dietary', 'Meal classification', 'select', { required: true, options: [
-        { value: 'vegetarian', label: 'Vegetarian' }, { value: 'non-vegetarian', label: 'Non-Vegetarian' },
-      ] }),
+      field('dietary', 'Meal classification', 'select', {
+        required: true, options: [
+          { value: 'vegetarian', label: 'Vegetarian' }, { value: 'non-vegetarian', label: 'Non-Vegetarian' },
+        ]
+      }),
       field('dishIds', 'Referenced existing dishes (optional)', 'multi', { wide: true, options }),
       field('dishNames', 'Included dishes (comma-separated)', 'list', { wide: true, placeholder: 'Steamed rice, Sambar, Rasam' }),
       field('pricePaise', 'Price per guest (₹)', 'money', { placeholder: 'Set a price to enable priced selection' }),
@@ -1474,7 +1447,8 @@ function QuotationCharges() {
     let active = true
     apiRequest('/admin/quotation-charges')
       .then((data) => {
-        if (active) setValues({ tax: data.taxBasisPoints / 100, fee: data.feePaise / 100, label: data.feeLabel,
+        if (active) setValues({
+          tax: data.taxBasisPoints / 100, fee: data.feePaise / 100, label: data.feeLabel,
           groupPrices: Object.fromEntries(Object.entries(data.groupPrices || {}).map(([id, price]) => [id, price / 100])),
         })
       })
@@ -1489,7 +1463,8 @@ function QuotationCharges() {
     setSuccess('')
     try {
       await apiRequest('/admin/quotation-charges', {
-        method: 'PATCH', body: { taxBasisPoints: Math.round(values.tax * 100), feePaise: Math.round(values.fee * 100), feeLabel: values.label,
+        method: 'PATCH', body: {
+          taxBasisPoints: Math.round(values.tax * 100), feePaise: Math.round(values.fee * 100), feeLabel: values.label,
           groupPrices: Object.fromEntries(Object.entries(values.groupPrices).filter(([, amount]) => amount !== '')
             .map(([id, amount]) => [id, Math.round(amount * 100)])),
         },
@@ -2085,13 +2060,17 @@ export function AdminMedia() {
 
 const customizationServiceFields = (groups) => [
   field('name', 'Option name', 'text', { required: true }),
-  field('category', 'Service or counter', 'select', { required: true, options:
-    groups.map(({ id, name }) => ({ value: id, label: name })) }),
+  field('category', 'Service or counter', 'select', {
+    required: true, options:
+      groups.map(({ id, name }) => ({ value: id, label: name }))
+  }),
   field('isUpgrade', 'Upgrade to an included service', 'checkbox', { defaultValue: false }),
   field('eventPricePaise', 'Quotation price (₹)', 'money'),
   field('upgradePaise', 'Upgrade difference only (₹)', 'money'),
-  field('eventPriceUnit', 'Quotation pricing unit', 'select', { defaultValue: 'per-event', options:
-    Object.entries(priceUnits).map(([value, label]) => ({ value, label })) }),
+  field('eventPriceUnit', 'Quotation pricing unit', 'select', {
+    defaultValue: 'per-event', options:
+      Object.entries(priceUnits).map(([value, label]) => ({ value, label }))
+  }),
   field('description', 'Short description', 'textarea', { wide: true, maxLength: 500 }),
   field('image', 'Image', 'media', { wide: true }),
   field('displayOrder', 'Display order', 'number', { min: 0, defaultValue: 0 }),

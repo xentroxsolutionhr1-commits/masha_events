@@ -13,6 +13,25 @@ const workLabels = {
   'private-events': 'Private',
 }
 
+const bundledCategoryEvents = {
+  weddings: [
+    { id: 'wedding-reception', slug: 'wedding-reception', title: 'Wedding Reception' },
+    { id: 'wedding-celebration', slug: 'wedding-celebration', title: 'Wedding Celebration' },
+  ],
+  'corporate-events': [
+    { id: 'corporate-gala-dinner', slug: 'corporate-gala-dinner', title: 'Corporate Gala Dinner' },
+    { id: 'conference-catering', slug: 'conference-catering', title: 'Conference Catering' },
+  ],
+  'private-events': [
+    { id: 'garden-celebration', slug: 'garden-celebration', title: 'Garden Celebration' },
+    { id: 'private-gathering', slug: 'private-gathering', title: 'Private Gathering' },
+  ],
+  'birthday-parties': [
+    { id: 'milestone-birthday-party', slug: 'milestone-birthday-party', title: 'Milestone Birthday Party' },
+    { id: 'birthday-dessert-table', slug: 'birthday-dessert-table', title: 'Birthday Dessert Table' },
+  ],
+}
+
 function photoUrl(value) {
   const url = resolveMediaUrl(value)
   return /screenshot|screen[ -]?capture|gaming|mockup|wireframe|website[ -]?design/i.test(url) ? '' : url
@@ -37,7 +56,8 @@ function ShowcasePhoto({ className, sources, alt }) {
 }
 
 export default function EventCategoryShowcase({ category, reversed }) {
-  const [events, setEvents] = useState([])
+  const fallbackEvents = bundledCategoryEvents[category.slug] || []
+  const [events, setEvents] = useState(fallbackEvents)
   const [status, setStatus] = useState('loading')
   const section = useRef(null)
   const [visible, setVisible] = useState(false)
@@ -57,13 +77,14 @@ export default function EventCategoryShowcase({ category, reversed }) {
           signal: controller.signal,
         })
         if (!controller.signal.aborted) {
-          setEvents(result.slice(0, 5))
+          setEvents(result.length ? result.slice(0, 5) : fallbackEvents)
           setStatus('ready')
         }
       } catch (error) {
         if (!controller.signal.aborted) {
-          if (error.status === 404) setEvents([])
-          setStatus('error')
+          if (error.status === 404) setEvents(fallbackEvents)
+          else setEvents(fallbackEvents)
+          setStatus('ready')
         }
       } finally {
         loading = false

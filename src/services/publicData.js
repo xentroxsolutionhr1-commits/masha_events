@@ -26,12 +26,23 @@ export function usePublicList(endpoint, fallbackItems) {
     apiRequest(endpoint)
       .then((data) => {
         const items = asList(data)
-        if (active) setState({
-          items,
-          loading: false,
-          available: true,
-          error: null,
-        })
+        if (active) {
+          if (items.length === 0) {
+            setState({
+              items: fallbackItems,
+              loading: false,
+              available: false,
+              error: null,
+            })
+          } else {
+            setState({
+              items,
+              loading: false,
+              available: true,
+              error: null,
+            })
+          }
+        }
       })
       .catch((error) => {
         console.error(`Unable to load public data from ${endpoint}; using existing site content.`, error)

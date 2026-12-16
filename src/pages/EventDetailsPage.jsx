@@ -2,7 +2,34 @@
 import { Link, useParams } from 'react-router-dom'
 import { apiRequest } from '../services/api.js'
 import { applyPageMetadata } from '../seo.js'
+import { eventCategories } from '../services/eventCategories.js'
+import { eventCategoryImages, serviceImages } from '../services/defaultImageAssets.js'
 import { EventPresentation, PortfolioBreadcrumb } from './EventPortfolio.jsx'
+
+function bundledEvent(categorySlug, eventSlug) {
+  const category = eventCategories.find((item) => item.slug === categorySlug)
+  if (!category) return null
+  const title = eventSlug
+    .split('-')
+    .filter(Boolean)
+    .map((word) => `${word[0].toUpperCase()}${word.slice(1)}`)
+    .join(' ')
+  const coverImage = eventCategoryImages[categorySlug] ||
+    serviceImages[categorySlug.replace(/-events$/, '-events')] ||
+    ''
+  return {
+    id: `bundled-${eventSlug}`,
+    title,
+    slug: eventSlug,
+    category: { title: category.title, slug: category.slug },
+    shortDescription: `Explore our ${category.title.toLowerCase()} catering and event arrangements.`,
+    description: 'Thoughtfully prepared cuisine, polished presentation and attentive hospitality for your special occasion.',
+    coverImage,
+    galleryImages: [],
+    galleryCaptions: [],
+    videos: [],
+  }
+}
 
 function EventDetails({ categorySlug, eventSlug }) {
   const [event, setEvent] = useState(null)
@@ -12,7 +39,10 @@ function EventDetails({ categorySlug, eventSlug }) {
     apiRequest(`/public/event-categories/${encodeURIComponent(categorySlug)}/items/${encodeURIComponent(eventSlug)}`)
       .then((data) => { if (active) setEvent(data) })
       .catch((failure) => {
-        if (active) setError(failure.status === 404 ? 'This event is unavailable.' : 'The event could not be loaded. Please try again.')
+        if (!active) return
+        const fallback = bundledEvent(categorySlug, eventSlug)
+        if (fallback) setEvent(fallback)
+        else setError(failure.status === 404 ? 'This event is unavailable.' : 'The event could not be loaded. Please try again.')
       })
     return () => { active = false }
   }, [categorySlug, eventSlug])

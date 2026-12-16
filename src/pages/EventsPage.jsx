@@ -3,15 +3,22 @@ import '@fontsource/cormorant-garamond/latin-500.css'
 import '@fontsource/cormorant-garamond/latin-600.css'
 import '@fontsource/cormorant-garamond/latin-500-italic.css'
 import OurWorksHero from './OurWorksHero.jsx'
-import { EMPTY_PUBLIC_LIST, usePublicList } from '../services/publicData.js'
+import { usePublicList } from '../services/publicData.js'
+import { eventCategories } from '../services/eventCategories.js'
+import { eventCategoryImages } from '../services/defaultImageAssets.js'
 import EventCategoryShowcase from './EventCategoryShowcase.jsx'
 import EventsGallerySection from '../components/EventsGallerySection.jsx'
 import './EventsPage.css'
 
 const preferredOrder = ['weddings', 'birthday-parties', 'corporate-events', 'private-events']
 
+const bundledCategories = eventCategories.slice(0, 4).map((category) => ({
+  ...category,
+  coverImage: eventCategoryImages[category.slug] || '',
+}))
+
 export default function EventsPage() {
-  const { items: categories, loading, error } = usePublicList('/public/event-categories', EMPTY_PUBLIC_LIST)
+  const { items: categories, loading, error } = usePublicList('/public/event-categories', bundledCategories)
   const orderedCategories = [
     ...preferredOrder.flatMap((slug) => categories.filter((category) => category.slug === slug)),
     ...categories.filter(({ slug }) => !preferredOrder.includes(slug)),

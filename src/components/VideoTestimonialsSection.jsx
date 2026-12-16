@@ -11,6 +11,25 @@ function getList(data) {
   return []
 }
 
+const bundledVideoTestimonials = [
+  {
+    id: 'bundled-testimonial-01',
+    videoUrl: '/videos/testimonials/testimonial-01.mp4',
+  },
+  {
+    id: 'bundled-testimonial-02',
+    videoUrl: '/videos/testimonials/testimonial-02.mp4',
+  },
+  {
+    id: 'bundled-testimonial-03',
+    videoUrl: '/videos/testimonials/testimonial-03.mp4',
+  },
+  {
+    id: 'bundled-testimonial-04',
+    videoUrl: '/videos/testimonials/testimonial-04.mp4',
+  },
+]
+
 function formatDuration(value) {
   const seconds = Number(value)
   if (!Number.isFinite(seconds) || seconds < 0) return ''
@@ -68,13 +87,13 @@ export default function VideoTestimonialsSection() {
       .then((data) => {
         const published = getList(data).filter((item) => item?.videoUrl)
         if (active) {
-          setVideos(published)
+          setVideos(published.length ? published : bundledVideoTestimonials)
           setFeaturedIndex(0)
         }
       })
       .catch((error) => {
         console.error('Unable to load public video testimonials.', error)
-        if (active) setVideos([])
+        if (active) setVideos(bundledVideoTestimonials)
       })
     return () => { active = false }
   }, [])

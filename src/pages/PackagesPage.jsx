@@ -6,14 +6,14 @@ import '@fontsource/cormorant-garamond/latin-600-italic.css'
 import { configurePackage, defaultPackages, findPackageRecord } from '../../server/src/lib/defaultPackages.js'
 import { packagePriceParts } from '../../server/src/lib/eventPricing.js'
 import { demoGuestPrices } from '../../server/src/lib/demoPricing.js'
-import buffet from '../assets/gallery/buffet.jpg'
+import essentialPackageArch from '../assets/gallery/essential-package-arch.jpg'
 import floralStage from '../assets/services-hero/photos/engagement.webp'
 import gardenReception from '../assets/gallery/garden-dining-setup.webp'
 import { resolveMediaUrl } from '../services/mediaUrl.js'
 import { usePublicList } from '../services/publicData.js'
 import './PackagesPage.css'
 
-const defaultPhotos = [buffet, floralStage, gardenReception]
+const defaultPhotos = [essentialPackageArch, floralStage, gardenReception]
 
 function PackagePanel({ plan, image, pricing }) {
   const panel = useRef(null)

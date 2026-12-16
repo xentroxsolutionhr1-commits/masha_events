@@ -14,7 +14,13 @@ export async function connectDatabase(config, logger = console) {
     logger.info('MongoDB connected')
     return true
   } catch (error) {
-    logger.error('MongoDB connection failed; API is starting with readiness unavailable', { name: error.name })
+    const safeMessage = typeof error.message === 'string'
+      ? error.message.replace(/\/\/[^@/\s]+@/, '//***@')
+      : ''
+    logger.error('MongoDB connection failed; API is starting with readiness unavailable', {
+      name: error.name,
+      message: safeMessage,
+    })
     return false
   }
 }

@@ -1,8 +1,53 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { EMPTY_PUBLIC_LIST, usePublicList } from '../services/publicData.js'
+import { usePublicList } from '../services/publicData.js'
 import { resolveMediaUrl } from '../services/mediaUrl.js'
+import galleryFloralStage from '../assets/gallery/floral-stage-arch.jpg'
+import galleryLivePopcorn from '../assets/gallery/live-popcorn-counter.jpg'
+import galleryChickenRoast from '../assets/gallery/chicken-roast-platter.jpg'
+import galleryNightCatering from '../assets/gallery/gallery-night-catering-event.webp'
+import galleryLeftLandscape from '../assets/gallery/gallery-left-landscape.webp'
+import galleryRightLandscape from '../assets/gallery/gallery-right-landscape.webp'
 import './EventsGallerySection.css'
+
+const bundledGallery = [
+  {
+    id: 'bundled-gallery-floral-stage',
+    url: galleryFloralStage,
+    altText: 'Elegant floral stage decoration',
+    isPublished: true,
+  },
+  {
+    id: 'bundled-gallery-popcorn',
+    url: galleryLivePopcorn,
+    altText: 'Live popcorn counter at an event',
+    isPublished: true,
+  },
+  {
+    id: 'bundled-gallery-chicken',
+    url: galleryChickenRoast,
+    altText: 'Signature chicken roast platter',
+    isPublished: true,
+  },
+  {
+    id: 'bundled-gallery-night',
+    url: galleryNightCatering,
+    altText: 'Outdoor evening catering celebration',
+    isPublished: true,
+  },
+  {
+    id: 'bundled-gallery-landscape',
+    url: galleryLeftLandscape,
+    altText: 'Catering setup for a memorable event',
+    isPublished: true,
+  },
+  {
+    id: 'bundled-gallery-right',
+    url: galleryRightLandscape,
+    altText: 'Elegant event dining arrangement',
+    isPublished: true,
+  },
+]
 
 const slideProfiles = {
   1: [{ left: 28, width: 44, height: 88 }],
@@ -37,7 +82,7 @@ function getResponsiveSlideCount() {
 }
 
 export default function EventsGallerySection() {
-  const galleryData = usePublicList('/public/gallery?placement=events-gallery', EMPTY_PUBLIC_LIST)
+  const galleryData = usePublicList('/public/gallery?placement=events-gallery', bundledGallery)
   const [maxVisible, setMaxVisible] = useState(5)
   const [activeIndex, setActiveIndex] = useState(null)
   const [failedPhotos, setFailedPhotos] = useState(() => new Set())
@@ -58,8 +103,9 @@ export default function EventsGallerySection() {
     }
   }, [])
 
-  const photos = galleryData.items
-    .filter((photo) => photo?.isPublished === true)
+  const combinedItems = [...galleryData.items, ...bundledGallery]
+  const photos = combinedItems
+    .filter((photo) => photo?.isPublished !== false)
     .map((photo, index) => {
       const src = resolveMediaUrl(photo.url || photo.image || photo.path)
       if (!src) return null
@@ -70,7 +116,11 @@ export default function EventsGallerySection() {
         alt: photo.altText || photo.alt || photo.description || photo.title || 'Masha event gallery photograph',
       }
     })
-    .filter((photo) => photo && !failedPhotos.has(photo.key))
+    .filter((photo, index, allPhotos) => (
+      photo &&
+      !failedPhotos.has(photo.key) &&
+      allPhotos.findIndex((candidate) => candidate?.src === photo.src) === index
+    ))
 
   const visibleCount = Math.min(maxVisible, photos.length)
   const centerSlot = visibleCount === 2 ? 0 : Math.floor(visibleCount / 2)
